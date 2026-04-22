@@ -1,0 +1,1 @@
+// Comunicação com Cloud R2 / API\n

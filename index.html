@@ -1,0 +1,815 @@
+<!DOCTYPE html>\n<html lang="pt-PT">\n<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>A&amp;M Streaming</title>
+    
+    <!-- Otimização de Performance e Fontes -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+    <link rel="preconnect" href="https://cdn.tailwindcss.com">
+    <link rel="preconnect" href="https://unpkg.com">
+    
+    <!-- PRECONNECT PARA O SERVIDOR DE VÍDEOS (CLOUDFLARE R2) PARA ACELERAR DOWNLOADS -->
+    <link rel="preconnect" href="https://pub-a62c7f1bfc0248cab53121a7a3f99245.r2.dev" crossorigin="">
+    <link rel="dns-prefetch" href="https://pub-a62c7f1bfc0248cab53121a7a3f99245.r2.dev">
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin="">
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin="">
+    
+    <!-- Tailwind CSS & Icons -->
+    <script src="https://cdn.tailwindcss.com">\n</script>
+    <script src="https://unpkg.com/@phosphor-icons/web">\n</script>
+    <!-- AWS SDK para Browser -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/aws-sdk/2.1408.0/aws-sdk.min.js">\n</script>
+
+    <!-- Configuração do Tailwind -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'brand-dark': '#0B0D12',
+                        'brand-panel': '#15171C',
+                        'brand-gold': 'var(--brand-gold, #D6B778)',
+                        'brand-gold-hover': 'var(--brand-gold-hover, #e8c989)',
+                        'brand-blue': '#2563EB',
+                        'brand-text': '#A1A1AA'
+                    },
+                    fontFamily: { sans: ['Inter', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+
+    
+
+    
+
+<link rel="manifest" href="data:application/json;charset=utf-8,%7B%22name%22%3A%22Streaming%20App%22%2C%22short_name%22%3A%22Streaming%22%2C%22display%22%3A%22standalone%22%2C%22start_url%22%3A%22.%22%2C%22background_color%22%3A%22%230B0D12%22%2C%22theme_color%22%3A%22%23D6B778%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22https%3A%2F%2Fui-avatars.com%2Fapi%2F%3Fname%3DAM%26background%3D000%26color%3Dfff%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fpng%22%7D%2C%7B%22src%22%3A%22https%3A%2F%2Fui-avatars.com%2Fapi%2F%3Fname%3DAM%26background%3D000%26color%3Dfff%22%2C%22sizes%22%3A%22512x512%22%2C%22type%22%3A%22image%2Fpng%22%7D%5D%7D">
+<meta name="theme-color" content="#D6B778">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css">\n</head>
+<body class="antialiased flex flex-col min-h-screen" id="app-body">
+
+    <!-- NOVA LANDING PAGE (PRIME VIDEO STYLE) -->
+    <div id="landing-page" class="fixed inset-0 z-[100000] bg-black overflow-hidden transition-opacity duration-500 flex items-center">
+        <!-- Grid de Capas: Expandido lateralmente no mobile (w-[140%]) para que a rotação da animação não revele o fundo preto -->
+        <div class="absolute inset-0 w-full h-[300%] opacity-100 md:opacity-70 z-0 overflow-hidden flex justify-center">
+            <div id="landing-grid" class="w-[145%] md:w-full h-fit grid grid-cols-5 md:grid-cols-8 lg:grid-cols-10 gap-1 md:gap-3 animate-grid-vertical">
+                <!-- Capas inseridas via JS -->
+            </div>
+            <!-- Overlay Cinema: Proteção de legibilidade que unifica o design mobile ao desktop -->
+            <div class="absolute inset-0 bg-black/60 md:bg-gradient-to-l md:from-black/10 md:to-black pointer-events-none">\n</div>
+        </div>
+
+        <!-- A Máscara Preta em Curva (Estilo Prime Video) -->
+        <div class="landing-mask">\n</div>
+
+        <!-- Conteúdo: Escala aumentada no mobile para manter o peso visual da versão desktop -->
+        <div class="relative z-20 w-full max-w-7xl mx-auto px-8 md:px-16 flex flex-col justify-center items-start h-full">
+            <div id="landing-logo-text" class="flex flex-col mb-12 relative group scale-110 md:scale-100 origin-left">
+                <h1 class="text-6xl md:text-7xl font-sans text-white tracking-tighter leading-none drop-shadow-2xl flex items-baseline gap-2">
+                    <span class="font-black italic">A&amp;M</span>
+                    <span class="font-light text-[var(--prime-blue)]">streaming</span>
+                </h1>
+                <!-- Linha Reta com Indicador REC -->
+                <div class="flex items-center gap-2 mt-1 md:mt-0 ml-1 opacity-90 drop-shadow-lg">
+                    <div class="h-1 w-20 md:w-28 bg-[var(--prime-blue)] rounded-full">\n</div>
+                    <span class="text-[var(--prime-blue)] font-black text-[10px] md:text-xs tracking-widest uppercase">REC</span>
+                    <div class="w-2 h-2 bg-red-600 rounded-full animate-pulse shadow-[0_0_10px_#dc2626]">\n</div>
+                </div>
+            </div>
+            
+            <!-- Botão Seta Mais Largo e Arredondado -->
+            <button onclick="startAppFromLanding()" class="focusable px-12 h-12 bg-[var(--prime-blue)] text-black rounded-full flex items-center justify-center hover:scale-105 transition-all group shadow-[0_0_25px_rgba(0,168,225,0.4)] font-black text-xs uppercase tracking-[0.2em] gap-3" tabindex="0">
+                <span>Entrar</span> <i class="ph-bold ph-arrow-right text-lg">\n</i>
+            </button>
+        </div>
+    </div>
+
+    <!-- VIDEO DE INTRODUÇÃO OTIMIZADO PARA PRÉ-CARREGAMENTO DE METADADOS -->
+    <video id="hidden-intro-video" src="https://pub-a62c7f1bfc0248cab53121a7a3f99245.r2.dev/0416.mp4" playsinline="" preload="metadata" style="position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; z-index: -9999;">\n</video>
+
+    <!-- INTRO CINEMÁTICA -->
+    <div id="intro-container">
+        <div id="red-flash">\n</div>
+        <div class="am-logo-wrapper flex items-center justify-center" id="am-logo">
+            <!-- NOME ESTILIZADO EM INTRO -->
+            <div id="am-intro-text" class="flex flex-col items-center">
+                <h1 class="text-6xl md:text-8xl font-sans text-white tracking-tighter font-black italic leading-none flex items-baseline gap-3">
+                    A&amp;M <span class="text-[var(--prime-blue)] font-light not-italic">streaming</span>
+                </h1>
+                <div class="flex items-center gap-3 mt-1 text-[var(--prime-blue)] opacity-90">
+                    <div class="h-1.5 w-32 md:w-48 bg-current rounded-full">\n</div>
+                    <span class="font-black text-sm md:text-base tracking-widest">REC</span>
+                    <div class="w-3 h-3 bg-red-600 rounded-full animate-pulse shadow-[0_0_12px_#dc2626]">\n</div>
+                </div>
+            </div>
+        </div>
+        <div id="spectrum-container">\n</div>
+    </div>
+
+    <!-- Toast de Notificação -->
+    <div id="toast" class="fixed top-20 right-5 z-[200] transform transition-all duration-300 translate-x-full opacity-0 bg-green-600 text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-3">
+        <i class="ph ph-check-circle text-2xl">\n</i>
+        <span id="toast-msg">Sucesso!</span>
+    </div>
+
+    <!-- HEADER / NAVBAR -->
+    <header id="main-header" class="opacity-0 pointer-events-none fixed w-full top-0 z-40 bg-black/90 backdrop-blur-md border-b border-white/5 transition-all py-3 px-4 md:px-8 flex justify-between items-center">
+        <div class="flex items-center gap-6 md:gap-10 overflow-x-auto scrollbar-hide">
+            <div class="flex flex-col cursor-pointer shrink-0 items-start max-w-[140px] md:max-w-none" onclick="navigate('home')">
+                <div id="main-logo-text" class="flex flex-col items-start scale-75 md:scale-90 origin-left">
+                    <h1 class="text-xl md:text-2xl font-sans text-white tracking-tighter font-black italic leading-none flex items-baseline gap-1" fetchpriority="high">
+                    A&amp;M <span class="text-[var(--prime-blue)] font-light not-italic text-sm md:text-base">streaming</span>
+                </h1>
+                    <div class="flex items-center gap-1.5 mt-0.5 text-[var(--prime-blue)] opacity-90">
+                        <div class="h-[2px] w-10 md:w-14 bg-current rounded-full">\n</div>
+                        <span class="font-black text-[8px] md:text-[10px] tracking-tighter">REC</span>
+                        <div class="w-1.5 h-1.5 bg-red-600 rounded-full animate-pulse shadow-[0_0_5px_#dc2626]">\n</div>
+                    </div>
+                </div>
+            </div>
+            <nav class="flex gap-4 md:gap-6 text-xs md:text-sm font-medium text-brand-text whitespace-nowrap">
+                <button onclick="navigate('home')" id="nav-home" class="nav-link focusable active pb-1 hover:text-white transition" tabindex="0">INÍCIO</button>
+                <button onclick="navigate('menu1')" id="menu-1-label" class="focusable pb-1 hover:text-white transition" tabindex="0">SÉRIES</button>
+                <button onclick="navigate('menu2')" id="menu-2-label" class="focusable pb-1 hover:text-white transition" tabindex="0">FILMES</button>
+                <button onclick="navigate('menu3')" id="menu-3-label" class="focusable pb-1 hover:text-white transition" tabindex="0">ORIGINAIS</button>
+                <button onclick="navigate('minhaLista')" id="nav-minhaLista" class="nav-link focusable pb-1 hover:text-white transition" tabindex="0">MINHA LISTA</button>
+                <button onclick="navigate('meusDownloads')" id="nav-meusDownloads" class="nav-link focusable pb-1 hover:text-white transition" tabindex="0">MEUS DOWNLOADS</button>
+                <button id="btn-install-header" onclick="triggerInstall()" class="focusable pb-1 hover:text-brand-gold transition flex items-center gap-1 text-brand-gold font-bold" tabindex="0">
+                    <i class="ph ph-download-simple">\n</i> BAIXAR APP
+                </button>
+            </nav>
+        </div>
+        <div class="flex items-center gap-3 md:gap-5 text-lg md:text-xl text-brand-text shrink-0 pl-4 bg-black/90">
+            <i onclick="openSearch()" class="ph ph-magnifying-glass cursor-pointer hover:text-white transition">\n</i>
+            <button onclick="openRegistrationModal()" class="focusable p-1.5 md:p-2 border border-brand-gold/30 rounded-lg text-brand-gold hover:bg-brand-gold/10 transition" tabindex="0">
+                <i class="ph ph-user">\n</i>
+            </button>
+        </div>
+
+
+
+
+
+
+
+
+    </header>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main id="main-content" class="opacity-0 pointer-events-none flex-grow pt-16 md:pt-20">
+        
+        <!-- VIEW: TIKTOK (CONTEÚDOS) -->
+        <section id="view-tiktok" class="hidden w-full bg-black">
+            <div id="tiktok-feed" class="tiktok-container">
+                <!-- Vídeos injetados via JS -->
+            </div>
+        </section>
+
+        <!-- VIEW 1: HOME PRINCIPAL -->
+        <section id="view-home" class="block w-full">
+            <div class="relative w-full h-[65vh] md:h-[85vh] bg-black overflow-hidden group cursor-pointer" onclick="abrirDetalhesViaHero()">
+                <!-- IMAGEM HERO COM PRIORIDADE MÁXIMA E CARREGAMENTO IMEDIATO -->
+                <img src="https://images.unsplash.com/photo-1518773553398-650c184e0bb3?q=80&amp;w=2070" id="hero-img" decoding="async" fetchpriority="high" loading="eager" class="absolute inset-0 w-full h-full object-cover opacity-100 brightness-110 saturate-[1.1] transition-opacity duration-1000 z-0">
+                <!-- VÍDEO HERO COM PRELOAD DE METADADOS PARA EVITAR TRAVAMENTO INICIAL -->
+                <video id="hero-video" class="absolute inset-0 w-full h-full object-cover opacity-0 transition-opacity duration-1000 z-0 pointer-events-none" muted="" playsinline="" preload="metadata">\n</video>
+                <div class="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent z-10 pointer-events-none">\n</div>
+                <div class="absolute inset-0 bg-gradient-to-r from-black/60 via-transparent to-transparent z-10 pointer-events-none">\n</div>
+                
+                <button id="btn-mute-hero" onclick="event.stopPropagation(); toggleMuteHero()" class="hidden focusable absolute bottom-16 md:bottom-1/4 right-4 md:right-16 w-10 h-10 bg-black/20 text-white rounded-full border border-white/40 flex items-center justify-center hover:bg-white/10 transition z-30" tabindex="0">
+                    <i id="icon-mute-hero" class="ph ph-speaker-slash text-xl">\n</i>
+                </button>
+
+                <div class="absolute bottom-10 md:bottom-1/4 left-4 md:left-16 max-w-3xl z-20 px-4 md:px-0">
+                    <h2 id="hero-title" class="text-3xl md:text-[5rem] leading-tight md:leading-none font-bold mb-3 md:mb-6 font-serif text-white tracking-wide drop-shadow-lg transition-all duration-500">O MISTÉRIO DE VERÃO</h2>
+                    <p class="text-white text-[11px] md:text-lg mb-1 leading-relaxed font-light drop-shadow-md">\n<span id="hero-selo" class="font-bold text-brand-gold uppercase">A&amp;M ORIGINALS</span> | Selecione abaixo.</p>
+                    <p id="hero-subtitulo" class="text-brand-text text-[10px] md:text-sm mb-6 md:mb-8 font-medium">Classificação: 14+ | Estreia Exclusiva</p>
+                    
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 md:gap-5 w-full sm:w-auto">
+                        <button id="btn-hero-assistir" onclick="event.stopPropagation(); abrirPlayerFull()" class="focusable bg-white hover:bg-gray-200 text-black px-8 md:px-12 py-3 md:py-3.5 rounded-full flex items-center justify-center gap-2 font-bold transition text-xs md:text-sm shadow-lg" tabindex="0">
+                            <i class="ph-fill ph-play text-xl">\n</i> Assistir
+                        </button>
+                        <button id="btn-hero-login" onclick="event.stopPropagation(); openLoginPrompt()" class="hidden focusable bg-brand-gold/10 border border-brand-gold/30 text-brand-gold hover:bg-brand-gold/20 px-8 md:px-10 py-3 md:py-3.5 rounded-full font-bold transition text-xs md:text-sm flex items-center justify-center gap-2" tabindex="0">
+                            <i class="ph ph-sign-in text-xl">\n</i> Entrar para Assistir
+                        </button>
+                        <button onclick="event.stopPropagation(); abrirDetalhesViaHero()" class="focusable bg-gray-500/50 backdrop-blur-md border border-white/20 hover:bg-gray-500/80 text-white px-8 md:px-10 py-3 md:py-3.5 rounded-full font-bold transition text-xs md:text-sm flex items-center justify-center gap-2" tabindex="0">
+                            <i class="ph ph-info text-xl">\n</i> Mais Informações
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Trilhos da Home (Margem negativa removida para não cobrir botões do Hero) -->
+            <div class="px-4 md:px-16 mt-4 relative z-30 space-y-12 md:space-y-20 pb-12 md:pb-24">
+                <div id="section-continuar-assistindo" class="hidden">
+                    <h3 class="text-lg md:text-xl font-bold mb-3 md:mb-5 text-white tracking-wide flex items-center gap-2">
+                        <i class="ph ph-play-circle text-brand-gold">\n</i> Continuar Assistindo
+                    </h3>
+                    <div id="container-continuar-assistindo" class="auto-scroll-rail flex gap-3 md:gap-4 overflow-x-auto pb-4 scrollbar-hide snap-x snap-mandatory min-h-[120px] md:min-h-[150px]">\n</div>
+                </div>
+                <div id="section-minha-lista" class="hidden">
+                    <h3 class="text-lg md:text-xl font-bold mb-3 md:mb-5 text-white tracking-wide">Minha Lista</h3>
+                    <div id="container-minha-lista" class="auto-scroll-rail flex gap-3 md:gap-4 overflow-x-auto pb-4 scrollbar-hide snap-x snap-mandatory min-h-[120px] md:min-h-[150px]">\n</div>
+                </div>
+
+                <!-- TOP 10 RANKING -->
+                <div id="section-top10" class="hidden">
+                    <h3 class="text-lg md:text-xl font-bold mb-3 md:mb-5 text-white tracking-wide flex items-center gap-2">
+                        Top 10 mais assistidos da plataforma <i class="ph ph-chart-line-up text-brand-gold">\n</i>
+                    </h3>
+                    <div id="container-top10" class="auto-scroll-rail flex gap-2 overflow-x-auto pb-8 scrollbar-hide snap-x snap-mandatory min-h-[180px]">\n</div>
+                </div>
+
+                <div id="dynamic-rails-container" class="space-y-10 md:space-y-14">\n</div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- VIEW 2: DETALHES DO TÍTULO (ESTILO PRIME) -->
+        <!-- ========================================== -->
+        <section id="view-details" class="hidden w-full min-h-screen bg-[#0B0D12] pb-20">
+            <!-- Botão Voltar Global (Fixo para facilitar navegação em conteúdos longos) -->
+            <div class="fixed top-24 md:top-28 left-6 md:left-12 z-50">
+                <button onclick="fecharDetalhes()" class="focusable w-10 h-10 bg-black/60 backdrop-blur-md border border-white/20 rounded-full flex items-center justify-center hover:bg-white/20 hover:border-white transition text-white shadow-xl" tabindex="0">
+                    <i class="ph ph-arrow-left text-xl">\n</i>
+                </button>
+            </div>
+
+            <!-- Hero da Tela de Detalhes -->
+            <div class="relative w-full h-[70vh] md:h-[80vh] bg-[#0B0D12] overflow-hidden border-b border-white/10">
+                <!-- IMAGEM DE DETALHES OTIMIZADA PARA CARREGAMENTO ASSÍNCRONO -->
+                <img id="details-img" src="" decoding="async" fetchpriority="high" class="absolute inset-0 w-full h-full object-cover opacity-60 transition-opacity duration-1000 z-0" style="mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 50%, rgba(0,0,0,0) 100%); -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 50%, rgba(0,0,0,0) 100%);">
+                <!-- VÍDEO DE DETALHES OTIMIZADO - CARREGAMENTO SOB DEMANDA -->
+                <video id="details-video" class="absolute inset-0 w-full h-full object-cover opacity-0 transition-opacity duration-1000 z-0 pointer-events-none" muted="" playsinline="" preload="none">\n</video>
+                <div class="absolute inset-0 bg-gradient-to-t from-[#0B0D12] via-[#0B0D12]/70 to-transparent z-10 pointer-events-none">\n</div>
+                <div class="absolute inset-0 bg-gradient-to-r from-[#0B0D12] via-[#0B0D12]/80 to-transparent z-10 pointer-events-none w-full md:w-3/4">\n</div>
+                
+                <div class="absolute bottom-6 md:bottom-10 left-4 md:left-16 right-4 md:right-16 z-20 flex flex-col md:flex-row gap-6 md:gap-10 items-start md:items-end">
+                    
+                    <!-- Lado Esquerdo: Ações e Título -->
+                    <div class="flex-1 w-full max-w-xl order-2 md:order-1">
+                        <img id="details-brand-logo" src="" class="h-6 md:h-10 object-contain mb-3 md:mb-4 hidden">
+                        <h2 id="details-title" class="text-2xl md:text-5xl font-bold mb-4 md:mb-6 font-serif text-white tracking-wide drop-shadow-md uppercase">TÍTULO</h2>
+                        
+                        <div class="flex flex-wrap items-center gap-3 mb-6">
+                            <!-- Container dinâmico para os trailers -->
+                            <div id="dynamic-trailers-container" class="flex flex-wrap gap-2">\n</div>
+                            
+                            <button onclick="toggleMinhaListaDetails()" title="Adicionar à Lista" class="prime-btn focusable" tabindex="0">\n<i id="details-icon-add" class="ph ph-plus text-xl text-white">\n</i>\n</button>
+                            <button onclick="toggleJoinhaDetails()" title="Gostei" class="prime-btn focusable" tabindex="0">\n<i id="details-icon-like" class="ph ph-heart text-xl text-white">\n</i>\n</button>
+                            <button title="Não Gostei" class="prime-btn focusable hidden sm:flex" tabindex="0">\n<i class="ph ph-thumbs-down text-xl text-white">\n</i>\n</button>
+                            <button onclick="window.compartilharConteudo()" title="Partilhar" class="prime-btn focusable" tabindex="0">\n<i class="ph ph-share-network text-xl text-white">\n</i>\n</button>
+                            <button id="btn-download-details" onclick="toggleDownloadDetails()" title="Transferir para Ver Offline" class="prime-btn focusable" tabindex="0">\n<i id="details-icon-download" class="ph ph-download-simple text-xl text-white">\n</i>\n</button>
+                    </div>
+
+                    <!-- Progresso de Reprodução (Continuar Assistindo) -->
+                    <div id="details-progress-container" class="hidden w-full md:w-80 mb-4 bg-white/10 rounded-full h-1.5 overflow-hidden border border-white/5">
+                        <div id="details-progress-fill" class="h-full bg-red-600 shadow-[0_0_10px_#ef4444] transition-all duration-500" style="width: 0%">\n</div>
+                    </div>
+
+                    <!-- Mini Barra de Progresso de Download -->
+                        <div id="download-progress-container" class="hidden w-full md:w-80 mb-4 bg-white/5 border border-white/10 p-3 rounded-2xl">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-[9px] text-brand-gold font-black uppercase tracking-widest">A Descarregar...</span>
+                                <span id="download-pct-text" class="text-[10px] text-white font-mono">0%</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+                                <div id="download-progress-fill" class="h-full bg-brand-gold w-0 transition-all duration-300 shadow-[0_0_10px_var(--brand-gold)]">\n</div>
+                            </div>
+                        </div>
+
+                        <button onclick="abrirPlayerFull()" class="focusable w-full md:w-80 bg-white text-black px-8 py-4 rounded-full flex items-center justify-center gap-2 font-black transition hover:bg-gray-200 text-sm shadow-xl" tabindex="0">
+                            <i class="ph-fill ph-play text-xl">\n</i> <span id="details-cta-text">Retomar</span>
+                        </button>
+
+                        <button id="btn-details-login" onclick="openLoginPrompt()" class="hidden focusable mt-3 w-full md:w-80 bg-brand-gold/10 border border-brand-gold/30 text-brand-gold px-8 py-4 rounded-full flex items-center justify-center gap-2 font-black transition hover:bg-brand-gold/20 text-sm" tabindex="0">
+                            <i class="ph ph-sign-in text-xl">\n</i> Entrar para Assistir
+                        </button>
+                        
+                        <button id="btn-remover-propaganda" onclick="window.openAdsRemovalModal()" class="focusable mt-3 w-full md:w-80 bg-white/5 border border-white/10 text-white px-8 py-3 rounded-full flex items-center justify-center gap-2 font-bold transition hover:bg-white/10 text-[10px] uppercase tracking-widest" tabindex="0">
+                            <i class="ph ph-megaphone-slash">\n</i> Assistir sem propaganda
+                        </button>
+                        
+                        <p class="text-[11px] text-brand-text mt-3 flex items-center gap-1.5">\n<i class="ph-fill ph-check-circle text-blue-500 text-base">\n</i> Incluso com sua assinatura A&amp;M Streaming</p>
+                    </div>
+
+                    <!-- Lado Direito: Sinopse e Metadados (PREPARADOS PARA EDIÇÃO DINÂMICA) -->
+                    <div class="flex-1 w-full text-sm text-brand-text mb-4 md:mb-6 order-1 md:order-2">
+                        <p id="details-desc" class="text-gray-300 mb-4 leading-relaxed md:line-clamp-6 font-medium text-xs md:text-sm">Descrição aqui...</p>
+                        <div class="flex flex-wrap gap-x-2 gap-y-2 items-center text-[9px] md:text-xs mb-3 font-bold">
+                            <span id="details-trilho" class="text-white border-b border-white/40 pb-0.5 uppercase tracking-wider">CATEGORIA</span>
+                            <span class="dot-separator">•</span>
+                            <span id="details-genero1" class="text-white border-b border-white/40 pb-0.5 uppercase tracking-wider">AÇÃO</span>
+                            <span class="dot-separator">•</span>
+                            <span id="details-genero2" class="text-white border-b border-white/40 pb-0.5 uppercase tracking-wider">EMOCIONANTE</span>
+                            <span id="details-imdb" class="ml-1 text-yellow-500 border border-yellow-500/30 px-1 rounded bg-yellow-500/10">IMDb 8.5/10</span>
+                            <span id="details-ano" class="ml-1 text-gray-400">2024</span>
+                            <span id="details-tempo" class="ml-1 text-gray-400">1h 48m</span>
+                            <span id="details-resolucao" class="ml-1 border border-white/30 px-1 rounded text-[8px] text-white bg-white/5 uppercase">4K HDR</span>
+                        </div>
+                        <div class="text-[10px] md:text-[11px] mt-2">
+                            <span class="text-gray-500">Elenco:</span> <span id="details-elenco" class="text-white font-medium">A&amp;M Studios, Convidados Especiais</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Seção de Abas e Conteúdo Extra -->
+            <div class="px-6 md:px-16 mt-6 max-w-[1600px] mx-auto">
+                <div class="flex gap-8 border-b border-white/10 mb-8">
+                    <button onclick="switchDetailsTab('relacionados')" id="tab-relacionados" class="pb-3 text-white font-bold border-b-2 border-white text-sm md:text-base focusable uppercase tracking-wide transition" tabindex="0">Relacionados</button>
+                    <button onclick="switchDetailsTab('detalhes')" id="tab-detalhes" class="pb-3 text-brand-text font-bold border-b-2 border-transparent hover:text-white text-sm md:text-base focusable uppercase tracking-wide transition" tabindex="0">Detalhes</button>
+                </div>
+
+                <!-- Aba: Relacionados -->
+                <div id="content-relacionados" class="space-y-12 animate-fadeIn">
+                    <div>
+                        <h3 class="text-lg font-bold mb-4 text-white">Títulos Semelhantes</h3>
+                        <div id="details-similares" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3 md:gap-4">\n</div>
+                    </div>
+                    
+                    <div>
+                        <h3 class="text-lg font-bold mb-4 text-white">Mais da nossa plataforma</h3>
+                        <div id="details-random-rails" class="space-y-10">\n</div>
+                    </div>
+                </div>
+
+                <!-- Aba: Detalhes -->
+                <div id="content-detalhes" class="hidden grid grid-cols-1 md:grid-cols-2 gap-6 animate-fadeIn">
+                    <!-- Informações Técnicas -->
+                    <div class="bg-[#1A1C23]/80 border border-white/5 p-6 rounded-xl backdrop-blur-sm">
+                        <h4 class="text-white font-bold text-lg mb-1">\n<span id="details-info-title">Título</span>\n</h4>
+                        <div class="flex flex-wrap gap-2 text-[10px] text-brand-text font-bold uppercase mb-4">
+                            <span id="details-info-trilho" class="text-brand-gold">Categoria</span> • <span>2024</span> • <span class="border border-white/20 px-1 rounded">HDR</span> • <span class="border border-white/20 px-1 rounded">Dolby Atmos</span>
+                        </div>
+                        <p id="details-info-desc" class="text-sm text-gray-300 leading-relaxed mb-6">Descrição completa do título.</p>
+                        
+                        <div class="space-y-3 pt-4 border-t border-white/10 text-sm">
+                            <div class="grid grid-cols-3 gap-2">
+                                <span class="text-gray-500 font-medium">Diretores</span>
+                                <span class="col-span-2 text-blue-400 font-medium hover:underline cursor-pointer">Direção A&amp;M</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <span class="text-gray-500 font-medium">Produtores</span>
+                                <span class="col-span-2 text-blue-400 font-medium hover:underline cursor-pointer">A&amp;M Streaming Originals</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <span class="text-gray-500 font-medium">Estúdio</span>
+                                <span class="col-span-2 text-white font-medium">A&amp;M Studios</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <span class="text-gray-500 font-medium">Produtores</span>
+                                <span class="col-span-2 text-blue-400 font-medium hover:underline cursor-pointer">A&amp;M Streaming Originals</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <span class="text-gray-500 font-medium">Estúdio</span>
+                                <span class="col-span-2 text-white font-medium">A&amp;M Studios</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-6">
+                        <!-- Classificação -->
+                        <div class="bg-[#1A1C23]/80 border border-white/5 p-6 rounded-xl backdrop-blur-sm">
+                            <h4 class="text-white font-bold text-sm mb-4 uppercase tracking-widest">Classificação do Conteúdo</h4>
+                            <div class="flex items-center gap-2 mb-3">
+                                <span class="bg-yellow-500 text-black px-1.5 py-0.5 rounded text-xs font-black">14</span>
+                                <i class="ph-fill ph-lightning text-yellow-500 text-lg">\n</i>
+                                <i class="ph-fill ph-warning-circle text-gray-400 text-lg">\n</i>
+                            </div>
+                            <p class="text-xs text-gray-400 leading-relaxed">Pode conter linguagem imprópria e violência moderada. Luzes intermitentes e padrões estroboscópicos podem afetar espectadores fotossensíveis.</p>
+                        </div>
+                        
+                        <!-- Áudio e Legendas -->
+                        <div class="bg-[#1A1C23]/80 border border-white/5 p-6 rounded-xl backdrop-blur-sm">
+                            <h4 class="text-white font-bold text-sm mb-4 uppercase tracking-widest">Idiomas e Áudio</h4>
+                            <div class="mb-4">
+                                <span class="bg-white/10 border border-white/20 text-white px-2 py-0.5 rounded text-[10px] font-bold mr-2">AD</span>
+                                <span class="text-xs text-gray-300">Português (Brasil) [Descrição de Áudio], Inglês, Espanhol.</span>
+                            </div>
+                            <h4 class="text-white font-bold text-sm mb-2 uppercase tracking-widest mt-6">Legendas</h4>
+                            <div class="flex items-center gap-2">
+                                <i class="ph ph-subtitles text-gray-400 text-xl">\n</i>
+                                <span class="text-xs text-gray-300">Português (Brasil), Inglês (EUA), Espanhol (América Latina).</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW 3: PESQUISA (OVERLAY DINÂMICO) -->
+        <section id="view-search" class="hidden fixed inset-0 z-[60] bg-black/95 backdrop-blur-xl pt-24 px-6 md:px-16 overflow-y-auto">
+            <div class="max-w-7xl mx-auto">
+                <div class="flex items-center gap-4 border-b-2 border-white/20 pb-4 mb-10 focus-within:border-brand-gold transition-colors">
+                    <i class="ph ph-magnifying-glass text-2xl md:text-4xl text-brand-text">\n</i>
+                    <input type="text" id="search-input" oninput="handleSearch(this.value)" placeholder="Pesquisar por títulos, categorias ou elenco..." class="w-full bg-transparent text-white text-xl md:text-3xl font-bold outline-none placeholder:text-brand-text/50">
+                    <button onclick="closeSearch()" class="text-brand-text hover:text-white transition p-2">\n<i class="ph ph-x text-2xl md:text-3xl">\n</i>\n</button>
+                </div>
+
+                <div id="search-results-container">
+                    <!-- Histórico de Pesquisa Recente -->
+                    <div id="search-history-container" class="mb-10 hidden">
+                        <h3 class="text-xs font-black text-brand-gold uppercase tracking-[0.2em] mb-4 flex items-center gap-2">
+                            <i class="ph-fill ph-clock-counter-clockwise">\n</i> Pesquisas Recentes
+                        </h3>
+                        <div id="search-history-list" class="flex flex-wrap gap-2">\n</div>
+                    </div>
+
+                    <div id="search-initial-msg" class="flex flex-col items-center justify-center py-20 text-center">
+                        <i class="ph ph-film-strip text-6xl text-white/10 mb-4">\n</i>
+                        <p class="text-brand-text text-lg">Encontre o seu próximo conteúdo favorito...</p>
+                    </div>
+                    
+                    <div id="search-grid" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4 md:gap-6">
+                        <!-- Resultados aqui -->
+                    </div>
+
+                    <div id="search-empty-msg" class="hidden flex flex-col items-center justify-center py-20 text-center">
+                        <i class="ph ph-detective text-6xl text-brand-gold/20 mb-4">\n</i>
+                        <p class="text-white text-xl font-bold mb-2">Nenhum resultado encontrado</p>
+                        <p class="text-brand-text text-sm">Tente palavras-chave diferentes ou navegue pelas categorias.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer id="main-footer" class="opacity-0 pointer-events-none border-t border-white/10 bg-[#0B0D12] py-6 md:py-8 px-4 md:px-8 mt-auto text-brand-text text-xs flex flex-col md:flex-row justify-between items-center gap-6 text-center z-20 relative">
+        <div id="footer-logo" class="flex flex-col items-center md:items-start scale-75 origin-center md:origin-left">
+                <h1 class="text-xl font-sans text-white tracking-tighter font-black italic leading-none flex items-baseline gap-1">
+                    A&amp;M <span class="text-[var(--prime-blue)] font-light not-italic text-sm">streaming</span>
+                </h1>
+            <div class="flex items-center gap-1.5 mt-0.5 text-[var(--prime-blue)] opacity-90">
+                <div class="h-[2px] w-10 bg-current rounded-full">\n</div>
+                <span class="font-black text-[8px] tracking-tighter">REC</span>
+                <div class="w-1.5 h-1.5 bg-red-600 rounded-full animate-pulse shadow-[0_0_5px_#dc2626]">\n</div>
+            </div>
+        </div>
+        <div class="text-[10px] md:text-xs opacity-50">© 2024 A&amp;M Produções. Todos os direitos reservados.</div>
+    </footer>
+
+    <!-- MODAL DE LOGIN/REGISTRO -->
+    <div id="login-modal" class="hidden fixed inset-0 z-[150] flex items-center justify-center bg-black/90 backdrop-blur-md p-4">
+        <div class="bg-brand-panel border border-brand-gold/20 rounded-[32px] w-full max-w-sm p-8 shadow-2xl flex flex-col items-center">
+            <img id="login-logo-img" src="" class="h-12 object-contain mb-6 hidden">
+            <h2 id="login-title" class="text-white text-xl font-bold mb-2">Entrar na Conta</h2>
+            <p class="text-brand-text text-[10px] text-center mb-6 uppercase tracking-widest">Acesse para assistir ao conteúdo completo</p>
+            
+            <div id="login-form-container" class="w-full space-y-4">
+                <input type="email" id="login-email" placeholder="E-mail" class="w-full px-4 py-3 rounded-xl bg-[#2A2C33] border border-white/5 text-white outline-none focus:border-brand-gold transition text-sm">
+                
+                <!-- Container da Senha com Olho -->
+                <div class="relative">
+                    <input type="password" id="login-pass" placeholder="Senha" class="w-full px-4 py-3 pr-10 rounded-xl bg-[#2A2C33] border border-white/5 text-white outline-none focus:border-brand-gold transition text-sm">
+                    <button type="button" onclick="togglePasswordVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-brand-text hover:text-brand-gold transition focus:outline-none">
+                        <i id="icon-pass-toggle" class="ph ph-eye text-xl">\n</i>
+                    </button>
+                </div>
+                
+                <button onclick="handleEmailAuth()" id="btn-login-action" class="w-full bg-brand-gold text-black py-3.5 rounded-full font-black hover:scale-105 transition shadow-lg text-sm">ENTRAR</button>
+                
+                <div class="flex items-center gap-2 py-2">
+                    <div class="flex-grow h-px bg-white/10">\n</div>
+                    <span class="text-[9px] text-brand-text font-bold">OU</span>
+                    <div class="flex-grow h-px bg-white/10">\n</div>
+                </div>
+                
+                <button onclick="handleGoogleLogin()" class="w-full bg-white text-black py-3.5 rounded-full font-bold flex items-center justify-center gap-2 hover:bg-gray-200 transition text-sm">
+                    <i class="ph-fill ph-google-logo text-lg">\n</i> ENTRAR COM GOOGLE
+                </button>
+                
+                <p class="text-[10px] text-center text-brand-text mt-4">
+                    Não tem conta? <button onclick="toggleAuthMode()" id="btn-toggle-auth" class="text-brand-gold font-bold hover:underline">Cadastre-se</button>
+                </p>
+            </div>
+            
+            <button onclick="closeLoginModal()" class="mt-6 text-[10px] text-brand-text hover:text-white uppercase font-bold tracking-widest">Fechar</button>
+        </div>
+    </div>
+
+    <!-- MODAL PERFIL USUÁRIO -->
+    <div id="registration-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="bg-brand-panel border border-brand-gold/30 rounded-3xl w-full max-w-md p-8 shadow-2xl relative">
+            <h2 class="text-brand-gold text-lg font-bold mb-1 uppercase tracking-wide text-center">Configurações de Perfil</h2>
+            <p id="profile-welcome-msg" class="text-white text-xs text-center mb-5 opacity-70">Olá! Bem-vindo ao seu espaço A&amp;M.</p>
+            
+            <div class="flex flex-col items-center mb-6">
+                <div class="relative group">
+                    <div class="w-20 h-20 rounded-full bg-[#2A2C33] border-2 border-brand-gold/30 overflow-hidden flex items-center justify-center shadow-lg">
+                        <img id="profile-img-preview" src="" class="hidden w-full h-full object-cover">
+                        <i id="profile-img-icon" class="ph ph-user text-3xl text-brand-text">\n</i>
+                    </div>
+                    <button type="button" onclick="document.getElementById('upload-profile-img').click()" class="absolute bottom-0 right-0 bg-brand-gold text-black w-7 h-7 rounded-full flex items-center justify-center shadow-md hover:scale-110 transition active:scale-95">
+                        <i class="ph ph-camera text-sm">\n</i>
+                    </button>
+                    <input type="file" id="upload-profile-img" accept="image/*" class="hidden" onchange="previewProfilePhoto(event)">
+                </div>
+                <p class="text-[8px] text-brand-text uppercase mt-2 font-bold tracking-widest">Foto ou Logo da Empresa</p>
+            </div>
+
+            <div id="user-info-badge" class="bg-white/5 p-3 rounded-xl mb-6 flex flex-col items-center">
+                <p class="text-[9px] text-brand-text uppercase font-black">Conectado como:</p>
+                <p id="profile-email-display" class="text-white text-sm font-bold">email@exemplo.com</p>
+            </div>
+            <form onsubmit="handleRegistration(event)" class="flex flex-col gap-4">
+                <div>
+                    <label class="block text-white text-[10px] font-bold uppercase mb-1 ml-1 opacity-50">Nome Completo</label>
+                    <input type="text" id="reg-nome" placeholder="Seu nome" required="" class="w-full px-4 py-3 rounded-xl bg-[#2A2C33] border-2 border-transparent text-white outline-none focus:border-brand-gold transition text-sm">
+                </div>
+                <div>
+                    <label class="block text-white text-[10px] font-bold uppercase mb-1 ml-1 opacity-50">Telefone / WhatsApp</label>
+                    <input type="tel" id="reg-telefone" placeholder="(00) 00000-0000" required="" class="w-full px-4 py-3 rounded-xl bg-[#2A2C33] border-2 border-transparent text-white outline-none focus:border-brand-gold transition text-sm">
+                </div>
+                <button type="submit" id="btn-submit-reg" class="focusable w-full bg-brand-gold text-black py-4 rounded-full font-black mt-2 hover:bg-brand-gold-hover transition shadow-lg text-sm" tabindex="0">SALVAR DADOS</button>
+                <button type="button" onclick="handleLogout()" class="focusable w-full bg-red-600/10 text-red-500 py-3.5 rounded-full font-bold mt-2 hover:bg-red-600/20 transition text-[10px] uppercase tracking-widest" tabindex="0">Sair da Conta</button>
+                <button type="button" onclick="closeRegistrationModal()" class="focusable w-full bg-transparent text-brand-text py-2 rounded-full font-bold text-[10px] uppercase hover:text-white transition tracking-widest" tabindex="0">FECHAR</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL REMOVER PROPAGANDA (LEAD CAPTURE) -->
+    <div id="ads-removal-modal" class="hidden fixed inset-0 z-[120] flex items-center justify-center bg-black/90 backdrop-blur-lg p-4">
+        <div class="bg-brand-panel border border-brand-gold/30 rounded-[32px] w-full max-w-lg p-8 shadow-2xl relative overflow-y-auto max-h-[90vh]">
+            <button onclick="window.closeAdsRemovalModal()" class="absolute top-6 right-6 text-brand-text hover:text-white transition">\n<i class="ph ph-x text-2xl">\n</i>\n</button>
+            
+            <div class="text-center mb-8">
+                <div class="w-16 h-16 bg-brand-gold/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="ph ph-film-slate text-3xl text-brand-gold">\n</i>
+                </div>
+                <h2 class="text-white text-2xl font-black uppercase tracking-tighter">Experiência de Cinema</h2>
+                <div class="text-brand-text text-xs mt-3 leading-relaxed space-y-3">
+                    <p>Olá! Nós da <b>A&amp;M Produções</b> agradecemos muito por você estar aqui. Nosso objetivo é que você assista a todas as nossas obras como em um verdadeiro cinema.</p>
+                    <p>Mais do que isso: <b>queremos colocar a sua produção dentro da nossa plataforma também!</b>\n</p>
+                    <p>Para que possamos liberar o seu acesso totalmente sem propagandas, precisamos fechar um serviço de parceria. Deixe as suas informações abaixo e a nossa equipe entrará em contato. Assim que fecharmos o serviço, o seu sinal premium será liberado imediatamente.</p>
+                </div>
+            </div>
+
+            <form onsubmit="handleAdsRemoval(event)" class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input type="text" id="ads-nome" placeholder="Seu Nome" required="" class="w-full px-4 py-3 rounded-xl bg-[#2A2C33] border-2 border-transparent text-white outline-none focus:border-brand-gold transition text-sm">
+                    <input type="tel" id="ads-telefone" placeholder="Seu WhatsApp" required="" class="w-full px-4 py-3 rounded-xl bg-[#2A2C33] border-2 border-transparent text-white outline-none focus:border-brand-gold transition text-sm">
+                </div>
+                
+                <div>
+                    <label class="block text-brand-text text-[10px] font-bold uppercase mb-2 ml-1">Serviço de Interesse</label>
+                    <select id="ads-servico" onchange="toggleOutrosServicos()" required="" class="w-full px-4 py-3 rounded-xl bg-[#2A2C33] border-2 border-transparent text-white outline-none focus:border-brand-gold transition text-sm appearance-none cursor-pointer">
+                        <option value="" disabled="" selected="">Selecione um serviço...</option>
+                        <option value="Captação">Captação de Vídeo</option>
+                        <option value="Edição">Edição Profissional</option>
+                        <option value="Podcast">Gravação de Podcast</option>
+                        <option value="Eventos">Cobertura de Eventos</option>
+                        <option value="Outros">Outros (Descreva abaixo)</option>
+                    </select>
+                </div>
+
+                <div id="ads-outros-container" class="hidden animate-fadeIn">
+                    <textarea id="ads-descricao" placeholder="Descreva brevemente a sua necessidade..." class="w-full px-4 py-3 rounded-xl bg-[#2A2C33] border-2 border-transparent text-white outline-none focus:border-brand-gold transition text-sm h-24 resize-none">\n</textarea>
+                </div>
+
+                <button type="submit" id="btn-submit-ads" class="focusable w-full bg-brand-gold text-black py-4.5 rounded-full font-black mt-4 hover:scale-105 transition shadow-lg text-sm uppercase">SOLICITAR PROPOSTA E REMOVER ANÚNCIOS</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL DE OPÇÕES DE INSTALAÇÃO (PWA/APK/iOS) -->
+    <div id="install-modal" class="hidden fixed inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-md p-4">
+        <div class="bg-brand-panel border border-brand-gold/20 rounded-[32px] w-full max-w-sm p-8 shadow-2xl flex flex-col items-center">
+            <div class="w-20 h-20 bg-brand-gold/10 rounded-full flex items-center justify-center mb-6">
+                <i class="ph ph-download-simple text-4xl text-brand-gold">\n</i>
+            </div>
+            <h2 class="text-white text-xl font-bold mb-2">Instalar Aplicativo</h2>
+            <p class="text-brand-text text-xs text-center mb-8 uppercase tracking-widest leading-relaxed">Escolha a melhor versão para o seu dispositivo</p>
+            
+            <div class="flex flex-col gap-3 w-full">
+                <button onclick="installAsPWA()" class="focusable w-full bg-brand-blue/10 hover:bg-brand-blue/20 border border-brand-blue/30 p-4 rounded-2xl flex items-center gap-4 transition-all" tabindex="0">
+                    <i class="ph ph-browsers text-2xl text-brand-blue">\n</i>
+                    <div class="text-left">
+                        <p class="text-white text-sm font-bold">Instalar App (Navegador)</p>
+                        <p class="text-[10px] text-brand-text">Versão Web Progressiva (PWA)</p>
+                    </div>
+                </button>
+                <button onclick="installAsAPK()" class="focusable w-full bg-white/5 hover:bg-white/10 border border-white/10 p-4 rounded-2xl flex items-center gap-4 transition-all" tabindex="0">
+                    <i class="ph ph-android-logo text-2xl text-green-400">\n</i>
+                    <div class="text-left">
+                        <p class="text-white text-sm font-bold">Versão Android (APK)</p>
+                        <p class="text-[10px] text-brand-text">Pacote nativo completo</p>
+                    </div>
+                </button>
+                <button onclick="installAsIos()" class="focusable w-full bg-white/5 hover:bg-white/10 border border-white/10 p-4 rounded-2xl flex items-center gap-4 transition-all" tabindex="0">
+                    <i class="ph ph-apple-logo text-2xl text-white">\n</i>
+                    <div class="text-left">
+                        <p class="text-white text-sm font-bold">Versão iPhone (iOS)</p>
+                        <p class="text-[10px] text-brand-text">Adicionar ao ecrã principal</p>
+                    </div>
+                </button>
+            </div>
+            <button onclick="closeInstallModal()" class="focusable mt-6 text-xs text-brand-text hover:text-white uppercase font-bold tracking-widest" tabindex="0">Agora não</button>
+        </div>
+    </div>
+
+    <!-- MODAL INSTRUÇÕES IOS -->
+    <div id="ios-instructions-modal" class="hidden fixed inset-0 z-[110] flex items-center justify-center bg-black/95 p-4">
+        <div class="bg-brand-panel border border-white/5 rounded-[32px] w-full max-w-sm p-8 shadow-2xl relative">
+            <button onclick="closeIosInstructions()" class="focusable absolute top-6 right-6 text-brand-text hover:text-white" tabindex="0">\n<i class="ph ph-x text-2xl">\n</i>\n</button>
+            <h2 class="text-white text-lg font-bold mb-6 text-center">Instalar no iPhone</h2>
+            <div class="space-y-6">
+                <div class="flex items-center gap-4">
+                    <div class="w-10 h-10 bg-white/5 rounded-xl flex items-center justify-center text-brand-gold font-bold">1</div>
+                    <p class="text-sm text-brand-text">Abra o site no navegador <span class="text-white font-bold">Safari</span>.</p>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="w-10 h-10 bg-white/5 rounded-xl flex items-center justify-center text-brand-gold font-bold">2</div>
+                    <p class="text-sm text-brand-text">Toque no ícone de <span class="text-white font-bold">Partilhar</span> <i class="ph ph-export text-blue-400">\n</i> na barra inferior.</p>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="w-10 h-10 bg-white/5 rounded-xl flex items-center justify-center text-brand-gold font-bold">3</div>
+                    <p class="text-sm text-brand-text">Desça e toque em <span class="text-white font-bold">Adicionar ao Ecrã Principal</span>.</p>
+                </div>
+            </div>
+            <button onclick="closeIosInstructions()" class="focusable w-full bg-brand-gold text-black py-4 rounded-full font-bold mt-10 hover:bg-brand-gold-hover transition" tabindex="0">ENTENDI</button>
+        </div>
+    </div>
+
+    <!-- MODAL INSTRUÇÕES ANDROID -->
+    <div id="android-instructions-modal" class="hidden fixed inset-0 z-[110] flex items-center justify-center bg-black/95 p-4">
+        <div class="bg-brand-panel border border-white/5 rounded-[32px] w-full max-w-sm p-8 shadow-2xl relative">
+            <button onclick="closeAndroidInstructions()" class="focusable absolute top-6 right-6 text-brand-text hover:text-white" tabindex="0">\n<i class="ph ph-x text-2xl">\n</i>\n</button>
+            <h2 class="text-white text-lg font-bold mb-6 text-center">Instalar no Android</h2>
+            <div class="space-y-6">
+                <div class="flex items-center gap-4">
+                    <div class="w-10 h-10 bg-white/5 rounded-xl flex items-center justify-center text-brand-gold font-bold">1</div>
+                    <p class="text-sm text-brand-text">Toque nos <span class="text-white font-bold">3 pontinhos</span> no canto superior direito do navegador.</p>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="w-10 h-10 bg-white/5 rounded-xl flex items-center justify-center text-brand-gold font-bold">2</div>
+                    <p class="text-sm text-brand-text">Selecione <span class="text-white font-bold">Adicionar à Tela Inicial</span> ou <span class="text-white font-bold">Instalar Aplicativo</span>.</p>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="w-10 h-10 bg-white/5 rounded-xl flex items-center justify-center text-brand-gold font-bold">3</div>
+                    <p class="text-sm text-brand-text">Confirme a instalação na janela que aparecer.</p>
+                </div>
+            </div>
+            <button onclick="closeAndroidInstructions()" class="focusable w-full bg-brand-gold text-black py-4 rounded-full font-bold mt-10 hover:bg-brand-gold-hover transition" tabindex="0">ENTENDI</button>
+        </div>
+    </div>
+
+    <!-- MODAL DE CONFIRMAÇÃO INTERNA (Replacement para confirm()) -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-[300] flex items-center justify-center bg-black/90 backdrop-blur-md p-4">
+        <div class="bg-brand-panel border border-white/10 rounded-[32px] w-full max-w-xs p-8 shadow-2xl text-center animate-fadeIn">
+            <div class="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center mx-auto mb-6">
+                <i class="ph ph-warning-circle text-3xl text-red-500">\n</i>
+            </div>
+            <h3 id="confirm-title" class="text-white font-black text-lg mb-2 uppercase tracking-tighter">Confirmar Ação</h3>
+            <p id="confirm-msg" class="text-brand-text text-xs mb-8 leading-relaxed">Tem a certeza que deseja prosseguir com esta operação?</p>
+            <div class="flex flex-col gap-3">
+                <button id="confirm-ok" class="focusable w-full bg-white text-black py-3.5 rounded-full font-black text-xs transition uppercase tracking-widest shadow-lg">Confirmar</button>
+                <button id="confirm-cancel" class="focusable w-full bg-white/5 hover:bg-white/10 text-white py-3.5 rounded-full font-bold text-xs transition uppercase tracking-widest">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- OVERLAY DE PROCESSAMENTO -->
+    <div id="install-processing-overlay">
+        <div class="flex flex-col items-center">
+            <div class="w-20 h-20 border-4 border-brand-gold/20 border-t-[var(--brand-gold)] rounded-full animate-spin mb-6">\n</div>
+            <p id="install-processing-text" class="text-white font-bold tracking-widest uppercase text-xs">A preparar ficheiros...</p>
+            <div class="processing-bar-container">
+                <div id="install-processing-bar" class="processing-bar-fill">\n</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PLAYER DE VÍDEO FULLSCREEN ESTILO NETFLIX -->
+    <div id="netflix-player" class="hidden fixed inset-0 z-[100] bg-black flex flex-col justify-center items-center">
+        <!-- VÍDEO PRINCIPAL COM PRELOAD ULTRA-AGRESSIVO E PRIORIDADE DE REDE MÁXIMA -->
+        <video id="main-full-video" class="w-full h-full object-contain absolute inset-0 cursor-pointer transition-opacity duration-1000" playsinline="" preload="auto" fetchpriority="high" x-webkit-airplay="allow">\n</video>
+
+        <!-- Netflix Style Loader -->
+        <div id="netflix-loader">
+            <div class="relative flex items-center justify-center">
+                <div class="netflix-spinner">\n</div>
+                <div id="load-percentage" class="absolute text-white font-mono text-[11px] font-black tracking-tight translate-y-0.5">0%</div>
+            </div>
+            <p class="text-white text-[10px] font-black uppercase tracking-[0.4em] mt-8 animate-pulse opacity-50">Conectando</p>
+        </div>
+
+        <!-- Vinheta de Abertura/Fechamento (A&M Streaming) -->
+        <div id="vignette-overlay" class="hidden absolute inset-0 z-[110] bg-black flex flex-col items-center justify-center pointer-events-auto transition-opacity duration-700">
+            <div id="vignette-content" class="flex flex-col items-center opacity-0 transition-all duration-700 ease-out transform scale-90">
+                <h1 class="text-4xl md:text-7xl font-sans text-white tracking-tighter font-black italic leading-none flex items-baseline gap-2">
+                    A&amp;M <span class="text-[var(--prime-blue)] font-light not-italic">streaming</span>
+                </h1>
+                <div class="flex items-center gap-3 mt-1 text-[var(--prime-blue)] opacity-90">
+                    <div class="h-1.5 w-32 md:w-48 bg-current rounded-full">\n</div>
+                    <span class="font-black text-sm md:text-base tracking-widest">REC</span>
+                    <div class="w-3 h-3 bg-red-600 rounded-full animate-pulse shadow-[0_0_12px_#dc2626]">\n</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Overlay de Trailer Obrigatório (Propaganda) -->
+        <div id="mandatory-trailer-overlay" class="hidden absolute inset-0 z-[80] pointer-events-none flex flex-col justify-end">
+            <div class="p-6 md:p-12 bg-gradient-to-t from-black/80 to-transparent flex flex-col gap-2">
+                <div class="flex justify-between items-end mb-2">
+                    <div class="flex flex-col">
+                        <span class="bg-brand-gold text-black text-[9px] font-black px-2 py-0.5 rounded w-fit mb-1 tracking-widest uppercase">Propaganda</span>
+                        <p id="mandatory-trailer-title" class="text-white font-bold text-sm md:text-lg uppercase tracking-tight">Sugestão A&amp;M</p>
+                    </div>
+                    <p id="mandatory-countdown-text" class="text-white font-bold text-xs tabular-nums uppercase">O vídeo começa em 00:15</p>
+                </div>
+                <div class="w-full h-1.5 bg-white/20 rounded-full overflow-hidden">
+                    <div id="mandatory-progress-fill" class="h-full bg-brand-gold w-0 transition-all duration-1000 linear shadow-[0_0_10px_#D6B778]">\n</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- CTA Trailer: Voltar e Assistir Vídeo Completo -->
+        <div id="trailer-cta-container" class="hidden absolute bottom-12 right-6 md:right-16 z-[70] flex items-center gap-3">
+            <button onclick="window.fecharPlayerFull()" class="focusable bg-black/60 backdrop-blur-md border border-white/20 hover:bg-white/10 text-white px-5 py-2.5 rounded-lg font-bold flex items-center gap-2 transition-all text-xs md:text-sm uppercase tracking-tight" tabindex="0">
+                <i class="ph ph-arrow-left text-lg">\n</i> VOLTAR
+            </button>
+            <button onclick="window.assistirVideoCompleto()" class="focusable bg-white hover:bg-gray-200 text-black px-5 py-2.5 rounded-lg font-black flex items-center gap-2 shadow-[0_0_20px_rgba(0,0,0,0.4)] hover:scale-105 transition-all text-xs md:text-sm uppercase tracking-tighter" tabindex="0">
+                <i class="ph-fill ph-play text-lg">\n</i> FILME
+            </button>
+        </div>
+
+        <!-- Botão Próximo Vídeo (Otimizado com Cancelar) -->
+        <div id="next-video-overlay" class="hidden absolute bottom-24 md:bottom-32 right-4 md:right-8 z-[60] flex flex-col items-end gap-2 scale-90 md:scale-100">
+            <div class="flex items-stretch bg-black/80 md:bg-black/60 backdrop-blur-md border border-white/20 rounded-xl overflow-hidden shadow-2xl transition-all">
+                <button onclick="window.playNextVideo()" class="focusable p-2.5 md:p-3 pr-4 md:pr-5 flex items-center gap-3 md:gap-4 group border-r border-white/10 hover:bg-white/5 transition-colors" tabindex="0">
+                    <div class="relative w-14 h-8 md:w-24 md:h-16 rounded-lg overflow-hidden flex-shrink-0 shadow-lg border border-white/10">
+                        <img id="next-video-cover-img" src="" class="w-full h-full object-cover">
+                    </div>
+                    <div class="relative w-10 h-10 md:w-12 md:h-12 flex items-center justify-center">
+                        <svg class="w-10 h-10 md:w-12 md:h-12">\n<circle cx="50%" cy="50%" r="40%" stroke="rgba(255,255,255,0.2)" stroke-width="4" fill="transparent">\n</circle>\n<circle id="countdown-circle" class="circle-timer" cx="50%" cy="50%" r="40%" stroke="var(--brand-gold)" stroke-width="4" fill="transparent" stroke-dasharray="126" stroke-dashoffset="0">\n</circle>\n</svg>
+                        <span id="next-timer-text" class="absolute text-white font-black text-xs md:text-sm">5</span>
+                    </div>
+                    <div class="text-left">
+                        <p class="text-[8px] md:text-[9px] text-brand-gold font-black uppercase tracking-[0.2em] mb-0.5">A Seguir</p>
+                        <p id="next-video-title-label" class="text-white font-bold text-xs md:text-sm truncate max-w-[120px] md:max-w-[150px]">Título</p>
+                    </div>
+                    <i class="ph ph-caret-right-bold text-white text-lg md:text-xl group-hover:translate-x-1 transition-transform ml-1">\n</i>
+                </button>
+                <button onclick="window.cancelNextVideo(event)" class="focusable px-4 flex items-center justify-center bg-red-600/20 hover:bg-red-600/40 text-red-400 transition-colors group/cancel" title="Cancelar e repetir vídeo" tabindex="0">
+                    <i class="ph-bold ph-x text-xl group-hover/cancel:scale-125 transition-transform">\n</i>
+                </button>
+            </div>
+        </div>
+
+        <div id="player-controls" class="absolute inset-0 flex flex-col justify-between opacity-0 z-50">
+            <div id="player-top-bar" class="w-full p-6 md:p-8 bg-gradient-to-b from-black/90 via-black/40 to-transparent flex items-center gap-4">
+                <button onclick="fecharPlayerFull()" class="focusable text-white hover:text-brand-gold transition p-2" tabindex="0">\n<i class="ph ph-arrow-left text-3xl md:text-4xl drop-shadow-lg">\n</i>\n</button>
+                <div class="flex flex-col">
+                    <h2 id="player-full-title" class="text-white text-lg md:text-xl font-bold uppercase drop-shadow-lg leading-none">\n</h2>
+                    <div id="quality-indicator" class="mt-1 flex items-center gap-2">\n<span class="quality-badge bg-black/50 border border-white/30 text-brand-gold px-2 py-0.5 rounded text-[10px] font-black" id="badge-hd">HD</span>\n</div>
+                </div>
+            </div>
+            <div class="flex-grow flex items-center justify-center pointer-events-none">
+                <div id="center-play-icon" onclick="event.stopPropagation(); togglePlayerPlay()" class="hidden w-24 h-24 bg-black/50 rounded-full flex items-center justify-center cursor-pointer pointer-events-auto active:scale-95 transition-transform">\n<i class="ph-fill ph-play text-white text-5xl">\n</i>\n</div>
+            </div>
+            <div class="w-full p-4 md:p-8 bg-gradient-to-t from-black/90 via-black/60 to-transparent flex flex-col gap-4 md:gap-6">
+                <!-- Mostrador de tempo exclusivo para Trailers -->
+                <div id="trailer-time-label" class="hidden self-end text-[10px] md:text-xs font-black text-white bg-black/40 px-2 py-1 rounded border border-white/10 font-mono tracking-tighter backdrop-blur-sm shadow-lg">00:00 / 00:00</div>
+                
+                <div class="w-full h-2 md:h-1.5 bg-white/30 cursor-pointer relative rounded-full group netflix-progress-bar" id="progress-container">
+                    <div id="progress-bar" class="h-full bg-red-600 rounded-full w-0 relative">
+                        <div id="netflix-progress-thumb" class="absolute right-0 top-1/2 transform translate-x-1/2 -translate-y-1/2 w-5 h-5 md:w-4 md:h-4 bg-red-600 rounded-full shadow transition-transform">\n</div>
+                    </div>
+                    <div id="frame-preview" class="hidden absolute bottom-6 left-0 -translate-x-1/2 w-32 md:w-56 aspect-video bg-black border-2 border-white/20 rounded-lg overflow-hidden shadow-[0_10px_30px_rgba(0,0,0,0.8)] z-50 pointer-events-none transition-opacity duration-200">
+                        <video id="preview-frame-video" class="w-full h-full object-cover" muted="" playsinline="">\n</video>
+                        <div id="preview-time-text" class="absolute bottom-1 left-1/2 -translate-x-1/2 bg-black/80 px-2 py-0.5 rounded text-[10px] md:text-xs text-white font-mono font-bold border border-white/10">00:00</div>
+                    </div>
+                </div>
+                <div id="player-buttons-bar" class="flex justify-between items-center text-white">
+                    <div class="flex items-center gap-4 md:gap-6">
+                        <button onclick="togglePlayerPlay()" onpointerdown="event.stopPropagation(); togglePlayerPlay()" class="focusable hover:text-gray-300 active:scale-90 transition-transform" tabindex="0">\n<i id="control-play-icon" class="ph-fill ph-pause text-3xl md:text-4xl">\n</i>\n</button>
+                        <button onclick="seekPlayer(-10)" onpointerdown="event.stopPropagation(); seekPlayer(-10)" class="focusable hover:text-gray-300 active:scale-90 transition-transform" tabindex="0">\n<i class="ph ph-arrow-counter-clockwise text-2xl md:text-3xl">\n</i>\n</button>
+                        <button onclick="seekPlayer(10)" onpointerdown="event.stopPropagation(); seekPlayer(10)" class="focusable hover:text-gray-300 active:scale-90 transition-transform" tabindex="0">\n<i class="ph ph-arrow-clockwise text-2xl md:text-3xl">\n</i>\n</button>
+                        <button onclick="skipToNextVideo()" onpointerdown="event.stopPropagation(); skipToNextVideo()" class="focusable hover:text-gray-300 active:scale-90 transition-transform ml-2" title="Próximo Vídeo" tabindex="0">\n<i class="ph-fill ph-skip-forward text-2xl md:text-3xl">\n</i>\n</button>
+                        <div class="flex items-center group/vol relative">
+                            <button onclick="toggleVolumeBar()" onpointerdown="event.stopPropagation(); toggleVolumeBar()" class="focusable hover:text-gray-300 active:scale-90 transition-transform ml-2" tabindex="0">\n<i id="control-volume-icon" class="ph-fill ph-speaker-high text-2xl md:text-3xl">\n</i>\n</button>
+                            <div id="volume-slider-container" class="w-0 overflow-hidden transition-all duration-300 ease-in-out flex items-center ml-0 group-hover/vol:w-24 group-hover/vol:ml-2">
+                                <input type="range" id="volume-slider" min="0" max="1" step="0.05" value="1" oninput="setPlayerVolume(this.value)" class="w-20 md:w-24 h-1.5 bg-white/30 rounded-full appearance-none cursor-pointer accent-[var(--brand-gold)]">
+                            </div>
+                        </div>
+                    </div>
+                    <div id="player-time" class="text-sm md:text-base font-medium font-mono hidden md:block">00:00 / 00:00</div>
+                    <div class="flex items-center gap-4 md:gap-6">
+                        <button onclick="togglePiP()" class="focusable hover:text-gray-300 active:scale-90 transition-transform" tabindex="0" title="Desprender Vídeo">\n<i id="pip-icon" class="ph ph-picture-in-picture text-2xl md:text-3xl">\n</i>\n</button>
+                        <button onclick="toggleRemotePlayback()" class="focusable hover:text-gray-300 active:scale-90 transition-transform" tabindex="0" title="Transmitir para TV">\n<i class="ph ph-television text-2xl md:text-3xl">\n</i>\n</button>
+                        <button onclick="toggleFullscreenPlayer()" class="focusable hover:text-gray-300 active:scale-90 transition-transform" tabindex="0">\n<i id="control-fs-icon" class="ph ph-corners-out text-2xl md:text-3xl">\n</i>\n</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPTS CORE E FIREBASE -->
+    
+
+<script src="api.js">\n</script>\n<script src="player.js">\n</script>\n<script src="app.js">\n</script>\n</body>\n</html>
